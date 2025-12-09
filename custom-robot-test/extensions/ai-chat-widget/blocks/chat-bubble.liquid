@@ -1,0 +1,25 @@
+<!-- 1. 这里写你的 HTML 结构（聊天图标） -->
+<div id="ai-robot-root" style="position: fixed; bottom: 20px; right: 20px; z-index: 9999;">
+  <button onclick="alert('我是 AI 机器人，这里还没接通大脑！')" style="padding: 15px; background: black; color: white; border-radius: 50%;">
+    🤖
+  </button>
+</div>
+
+<!-- 2. 这里引入你的 JS 和 CSS 文件 (放在 assets 文件夹里) -->
+<!-- {% render 'app_snippet' %} -->
+
+<!-- 3. Schema 配置：告诉 Shopify 这是一个“嵌入式”组件 -->
+{% schema %}
+{
+  "name": "AI Sales Bot",
+  "target": "body",
+  "settings": [
+    {
+      "type": "color",
+      "id": "bubble_color",
+      "label": "气泡颜色",
+      "default": "#000000"
+    }
+  ]
+}
+{% endschema %}
