@@ -312,56 +312,49 @@ function RuleForm({ rule, onClose }) {
               helpText="Separate multiple tags with commas"
             />
 
-            <s-checkbox
-              name="enabled"
-              checked={formData.enabled}
-              onChange={(e) =>
-                setFormData({ ...formData, enabled: e.target.checked })
-              }
-            >
-              Enable this rule
-            </s-checkbox>
-
-            <input
-              type="hidden"
-              name="enabled"
-              value={formData.enabled ? "true" : "false"}
-            />
+            <label style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                name="enabled"
+                checked={formData.enabled}
+                onChange={(e) =>
+                  setFormData({ ...formData, enabled: e.target.checked })
+                }
+                style={{ width: "16px", height: "16px", cursor: "pointer" }}
+              />
+              <span>Enable this rule</span>
+            </label>
 
             <s-divider />
 
             <div style={{ fontSize: "14px", fontWeight: "bold", marginBottom: "8px" }}>
               Trigger Settings
             </div>
-            <s-checkbox
-              name="triggerOnCartAdd"
-              checked={formData.triggerOnCartAdd}
-              onChange={(e) =>
-                setFormData({ ...formData, triggerOnCartAdd: e.target.checked })
-              }
-            >
-              Trigger when items are added to cart
-            </s-checkbox>
-            <input
-              type="hidden"
-              name="triggerOnCartAdd"
-              value={formData.triggerOnCartAdd ? "true" : "false"}
-            />
+            <label style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                name="triggerOnCartAdd"
+                checked={formData.triggerOnCartAdd}
+                onChange={(e) =>
+                  setFormData({ ...formData, triggerOnCartAdd: e.target.checked })
+                }
+                style={{ width: "16px", height: "16px", cursor: "pointer" }}
+              />
+              <span>Trigger when items are added to cart</span>
+            </label>
 
-            <s-checkbox
-              name="triggerOnHesitation"
-              checked={formData.triggerOnHesitation}
-              onChange={(e) =>
-                setFormData({ ...formData, triggerOnHesitation: e.target.checked })
-              }
-            >
-              Trigger on customer hesitation (after delay)
-            </s-checkbox>
-            <input
-              type="hidden"
-              name="triggerOnHesitation"
-              value={formData.triggerOnHesitation ? "true" : "false"}
-            />
+            <label style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                name="triggerOnHesitation"
+                checked={formData.triggerOnHesitation}
+                onChange={(e) =>
+                  setFormData({ ...formData, triggerOnHesitation: e.target.checked })
+                }
+                style={{ width: "16px", height: "16px", cursor: "pointer" }}
+              />
+              <span>Trigger on customer hesitation (after delay)</span>
+            </label>
 
             <s-divider />
 
