@@ -30,3 +30,16 @@ model Session {
   collaborator  Boolean?  @default(false)
   emailVerified Boolean?  @default(false)
 }
+
+// 凑单推荐折扣规则
+model UpsellRule {
+  id            String   @id @default(uuid())
+  shop          String   // 店铺域名
+  name          String   // 规则名称，如"满$60享9折"
+  minAmount     Float    // 最低金额门槛，如 60.0
+  discountPercent Float  // 折扣百分比，如 10 表示 10% OFF (9折)
+  recommendTag  String?  // 推荐的商品标签，如 "accessories,socks"
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}

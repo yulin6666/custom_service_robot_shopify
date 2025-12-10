@@ -368,6 +368,133 @@
       chatSend.click();
     }
   });
+
+  // ========== 购物车监听功能 ==========
+  let lastCartState = null;
+  let recommendationShown = false;
+
+  // 监听购物车变化
+  async function watchCart() {
+    try {
+      const response = await fetch('/cart.js');
+      const cart = await response.json();
+
+      const cartStateStr = JSON.stringify({
+        count: cart.item_count,
+        total: cart.total_price
+      });
+
+      console.log('[购物车监听] 当前购物车:', {
+        商品数量: cart.item_count,
+        总价分: cart.total_price,
+        总价美元: (cart.total_price / 100).toFixed(2),
+        是否变化: cartStateStr !== lastCartState,
+        已显示推荐: recommendationShown
+      });
+
+      // 检测购物车是否变化
+      if (cartStateStr !== lastCartState) {
+        lastCartState = cartStateStr;
+        console.log('[购物车监听] 购物车已变化');
+
+        // 如果购物车有商品且还没显示过推荐
+        if (cart.item_count > 0 && !recommendationShown) {
+          console.log('[购物车监听] 准备获取推荐...');
+          await handleCartChange(cart);
+        }
+      }
+    } catch (error) {
+      console.error('[购物车监听] 监听购物车失败:', error);
+    }
+  }
+
+  // 处理购物车变化
+  async function handleCartChange(cart) {
+    try {
+      const shop = window.Shopify?.shop || '{{ shop.permanent_domain }}';
+      console.log('[推荐API] 准备调用API...', {
+        shop: shop,
+        cart_total: cart.total_price,
+        cart_items: cart.items.length
+      });
+
+      // 获取推荐（使用 App Proxy）
+      const response = await fetch('/apps/chat-proxy/recommendations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cart,
+          shop: shop
+        })
+      });
+
+      console.log('[推荐API] 响应状态:', response.status);
+
+      const data = await response.json();
+      console.log('[推荐API] 返回数据:', data);
+
+      if (data.hasRecommendation) {
+        console.log('[推荐API] ✓ 有推荐，显示推荐信息');
+        recommendationShown = true;
+
+        // 自动打开聊天窗口
+        if (!chatWindow.classList.contains('active')) {
+          console.log('[推荐API] 自动打开聊天窗口');
+          chatBubble.click();
+        }
+
+        // 等待窗口打开动画完成
+        setTimeout(() => {
+          // 显示 AI 推荐话术
+          addMessage(data.recommendation.aiMessage);
+
+          // 显示折扣信息卡片
+          addDiscountCard(data.recommendation.rule);
+        }, 300);
+      } else {
+        console.log('[推荐API] ⚠️ 无推荐');
+      }
+    } catch (error) {
+      console.error('[推荐API] ❌ 获取推荐失败:', error);
+    }
+  }
+
+  // 添加折扣信息卡片
+  function addDiscountCard(rule) {
+    const cardDiv = document.createElement('div');
+    cardDiv.className = 'message bot';
+
+    const cardHTML = `
+      <div style="
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 16px;
+        border-radius: 12px;
+        margin-top: 8px;
+      ">
+        <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px;">
+          🎉 ${rule.name}
+        </div>
+        <div style="font-size: 14px; opacity: 0.9;">
+          还差 <span style="font-size: 20px; font-weight: bold;">$${rule.gapAmount}</span> 即可享受折扣
+        </div>
+        <div style="font-size: 14px; margin-top: 8px;">
+          预计节省: <span style="font-size: 18px; font-weight: bold;">$${rule.savings}</span>
+        </div>
+      </div>
+    `;
+
+    cardDiv.innerHTML = cardHTML;
+    chatMessages.appendChild(cardDiv);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  // 每3秒检查一次购物车
+  setInterval(watchCart, 3000);
+
+  // 页面加载时立即检查一次
+  watchCart();
+
 })();
 </script>
 
