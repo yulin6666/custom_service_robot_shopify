@@ -1,5 +1,5 @@
 <style>
-  /* 聊天气泡按钮 */
+  /* Chat bubble button */
   #ai-chat-bubble {
     position: fixed;
     bottom: 20px;
@@ -21,7 +21,7 @@
     transform: scale(1.1);
   }
 
-  /* 聊天窗口 */
+  /* Chat window */
   #ai-chat-window {
     position: fixed;
     bottom: 90px;
@@ -41,7 +41,7 @@
     display: flex;
   }
 
-  /* 聊天窗口头部 */
+  /* Chat window header */
   .chat-header {
     background: {{ block.settings.bubble_color }};
     color: white;
@@ -62,7 +62,7 @@
     line-height: 1;
   }
 
-  /* 消息区域 */
+  /* Messages area */
   .chat-messages {
     flex: 1;
     overflow-y: auto;
@@ -108,7 +108,7 @@
     margin-top: 4px;
   }
 
-  /* 输入区域 */
+  /* Input area */
   .chat-input-area {
     padding: 16px;
     background: white;
@@ -149,7 +149,7 @@
     cursor: not-allowed;
   }
 
-  /* 加载动画 */
+  /* Loading animation */
   .typing-indicator {
     display: flex;
     gap: 4px;
@@ -178,21 +178,21 @@
   }
 </style>
 
-<!-- 聊天气泡按钮 -->
-<button id="ai-chat-bubble" aria-label="打开客服聊天">
+<!-- Chat bubble button -->
+<button id="ai-chat-bubble" aria-label="Open customer service chat">
   🤖
 </button>
 
-<!-- 聊天窗口 -->
+<!-- Chat window -->
 <div id="ai-chat-window">
   <div class="chat-header">
-    <span>AI 客服助手</span>
-    <button class="chat-close" aria-label="关闭聊天">&times;</button>
+    <span>AI Customer Service</span>
+    <button class="chat-close" aria-label="Close chat">&times;</button>
   </div>
 
   <div class="chat-messages" id="chat-messages">
     <div class="message bot">
-      <div class="message-bubble">您好！我是AI客服助手，有什么可以帮您的吗？</div>
+      <div class="message-bubble">Hello! I'm your AI assistant. How can I help you today?</div>
       <div class="message-time"></div>
     </div>
   </div>
@@ -202,10 +202,10 @@
       type="text"
       class="chat-input"
       id="chat-input"
-      placeholder="输入您的问题..."
+      placeholder="Type your question..."
       autocomplete="off"
     />
-    <button class="chat-send" id="chat-send" aria-label="发送消息">➤</button>
+    <button class="chat-send" id="chat-send" aria-label="Send message">➤</button>
   </div>
 </div>
 
@@ -220,7 +220,7 @@
 
   let sessionId = null;
 
-  // 打开/关闭聊天窗口
+  // Open/close chat window
   chatBubble.addEventListener('click', () => {
     chatWindow.classList.toggle('active');
     if (chatWindow.classList.contains('active')) {
@@ -232,14 +232,14 @@
     chatWindow.classList.remove('active');
   });
 
-  // 格式化时间
+  // Format time
   function formatTime() {
     const now = new Date();
     return now.getHours().toString().padStart(2, '0') + ':' +
            now.getMinutes().toString().padStart(2, '0');
   }
 
-  // 添加消息到聊天区域
+  // Add message to chat area
   function addMessage(text, isUser = false) {
     const messageDiv = document.createElement('div');
     messageDiv.className = `message ${isUser ? 'user' : 'bot'}`;
@@ -256,11 +256,11 @@
     messageDiv.appendChild(timeDiv);
     chatMessages.appendChild(messageDiv);
 
-    // 滚动到底部
+    // Scroll to bottom
     chatMessages.scrollTop = chatMessages.scrollHeight;
   }
 
-  // 显示加载动画
+  // Show loading animation
   function showTyping() {
     const typingDiv = document.createElement('div');
     typingDiv.className = 'message bot';
@@ -275,7 +275,7 @@
     chatMessages.scrollTop = chatMessages.scrollHeight;
   }
 
-  // 移除加载动画
+  // Remove loading animation
   function hideTyping() {
     const typingIndicator = document.getElementById('typing-indicator');
     if (typingIndicator) {
@@ -283,27 +283,27 @@
     }
   }
 
-  // 对话历史
+  // Conversation history
   const conversationHistory = [
     {
       role: "system",
-      content: "你是一个专业、友好的客服助手。请用简洁、清晰的语言回答用户的问题。"
+      content: "You are a professional and friendly customer service assistant. Please answer user questions concisely and clearly."
     }
   ];
 
-  // 发送消息到 DeepSeek API
+  // Send message to DeepSeek API
   async function sendMessage(message) {
     try {
       chatSend.disabled = true;
       showTyping();
 
-      // 添加用户消息到历史
+      // Add user message to history
       conversationHistory.push({
         role: "user",
         content: message
       });
 
-      // 调用 DeepSeek API
+      // Call DeepSeek API
       const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -319,39 +319,39 @@
       });
 
       if (!response.ok) {
-        throw new Error('AI 服务调用失败');
+        throw new Error('AI service call failed');
       }
 
       const data = await response.json();
       hideTyping();
 
-      // 获取 AI 回复
+      // Get AI response
       const aiResponse = data.choices[0].message.content;
 
-      // 添加 AI 回复到历史
+      // Add AI response to history
       conversationHistory.push({
         role: "assistant",
         content: aiResponse
       });
 
-      // 限制历史长度（保留最近 10 轮对话 + system message）
+      // Limit history length (keep last 10 exchanges + system message)
       if (conversationHistory.length > 21) {
         conversationHistory.splice(1, conversationHistory.length - 21);
       }
 
-      // 显示机器人回复
+      // Display bot response
       addMessage(aiResponse);
 
     } catch (error) {
       hideTyping();
-      console.error('发送消息失败:', error);
-      addMessage('抱歉，服务暂时不可用，请稍后再试。');
+      console.error('Failed to send message:', error);
+      addMessage('Sorry, the service is temporarily unavailable. Please try again later.');
     } finally {
       chatSend.disabled = false;
     }
   }
 
-  // 处理发送按钮点击
+  // Handle send button click
   chatSend.addEventListener('click', () => {
     const message = chatInput.value.trim();
     if (message) {
@@ -361,7 +361,7 @@
     }
   });
 
-  // 处理回车键发送
+  // Handle Enter key to send
   chatInput.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -369,11 +369,11 @@
     }
   });
 
-  // ========== 购物车监听功能 ==========
+  // ========== Cart watching functionality ==========
   let lastCartState = null;
   let recommendationShown = false;
 
-  // 监听购物车变化
+  // Watch for cart changes
   async function watchCart() {
     try {
       const response = await fetch('/cart.js');
@@ -384,41 +384,41 @@
         total: cart.total_price
       });
 
-      console.log('[购物车监听] 当前购物车:', {
-        商品数量: cart.item_count,
-        总价分: cart.total_price,
-        总价美元: (cart.total_price / 100).toFixed(2),
-        是否变化: cartStateStr !== lastCartState,
-        已显示推荐: recommendationShown
+      console.log('[CartWatcher] Current cart:', {
+        item_count: cart.item_count,
+        total_cents: cart.total_price,
+        total_dollars: (cart.total_price / 100).toFixed(2),
+        has_changed: cartStateStr !== lastCartState,
+        recommendation_shown: recommendationShown
       });
 
-      // 检测购物车是否变化
+      // Check if cart has changed
       if (cartStateStr !== lastCartState) {
         lastCartState = cartStateStr;
-        console.log('[购物车监听] 购物车已变化');
+        console.log('[CartWatcher] Cart has changed');
 
-        // 如果购物车有商品且还没显示过推荐
+        // If cart has items and we haven't shown recommendation yet
         if (cart.item_count > 0 && !recommendationShown) {
-          console.log('[购物车监听] 准备获取推荐...');
+          console.log('[CartWatcher] Preparing to fetch recommendations...');
           await handleCartChange(cart);
         }
       }
     } catch (error) {
-      console.error('[购物车监听] 监听购物车失败:', error);
+      console.error('[CartWatcher] Failed to watch cart:', error);
     }
   }
 
-  // 处理购物车变化
+  // Handle cart change
   async function handleCartChange(cart) {
     try {
       const shop = window.Shopify?.shop || '{{ shop.permanent_domain }}';
-      console.log('[推荐API] 准备调用API...', {
+      console.log('[RecommendationAPI] Preparing to call API...', {
         shop: shop,
         cart_total: cart.total_price,
         cart_items: cart.items.length
       });
 
-      // 获取推荐（使用 App Proxy）
+      // Get recommendations (using App Proxy)
       const response = await fetch('/apps/chat-proxy/recommendations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -428,38 +428,38 @@
         })
       });
 
-      console.log('[推荐API] 响应状态:', response.status);
+      console.log('[RecommendationAPI] Response status:', response.status);
 
       const data = await response.json();
-      console.log('[推荐API] 返回数据:', data);
+      console.log('[RecommendationAPI] Response data:', data);
 
       if (data.hasRecommendation) {
-        console.log('[推荐API] ✓ 有推荐，显示推荐信息');
+        console.log('[RecommendationAPI] ✓ Recommendation found, displaying');
         recommendationShown = true;
 
-        // 自动打开聊天窗口
+        // Auto-open chat window
         if (!chatWindow.classList.contains('active')) {
-          console.log('[推荐API] 自动打开聊天窗口');
+          console.log('[RecommendationAPI] Auto-opening chat window');
           chatBubble.click();
         }
 
-        // 等待窗口打开动画完成
+        // Wait for window animation to complete
         setTimeout(() => {
-          // 显示 AI 推荐话术
+          // Display AI recommendation message
           addMessage(data.recommendation.aiMessage);
 
-          // 显示折扣信息卡片
+          // Display discount card
           addDiscountCard(data.recommendation.rule);
         }, 300);
       } else {
-        console.log('[推荐API] ⚠️ 无推荐');
+        console.log('[RecommendationAPI] ⚠️ No recommendations available');
       }
     } catch (error) {
-      console.error('[推荐API] ❌ 获取推荐失败:', error);
+      console.error('[RecommendationAPI] ❌ Failed to get recommendations:', error);
     }
   }
 
-  // 添加折扣信息卡片
+  // Add discount card
   function addDiscountCard(rule) {
     const cardDiv = document.createElement('div');
     cardDiv.className = 'message bot';
@@ -476,10 +476,10 @@
           🎉 ${rule.name}
         </div>
         <div style="font-size: 14px; opacity: 0.9;">
-          还差 <span style="font-size: 20px; font-weight: bold;">$${rule.gapAmount}</span> 即可享受折扣
+          Add just <span style="font-size: 20px; font-weight: bold;">$${rule.gapAmount}</span> more to get the discount
         </div>
         <div style="font-size: 14px; margin-top: 8px;">
-          预计节省: <span style="font-size: 18px; font-weight: bold;">$${rule.savings}</span>
+          You'll save: <span style="font-size: 18px; font-weight: bold;">$${rule.savings}</span>
         </div>
       </div>
     `;
@@ -489,10 +489,10 @@
     chatMessages.scrollTop = chatMessages.scrollHeight;
   }
 
-  // 每3秒检查一次购物车
+  // Check cart every 3 seconds
   setInterval(watchCart, 3000);
 
-  // 页面加载时立即检查一次
+  // Check cart immediately on page load
   watchCart();
 
 })();
@@ -500,13 +500,13 @@
 
 {% schema %}
 {
-  "name": "AI 客服聊天",
+  "name": "AI Customer Service Chat",
   "target": "body",
   "settings": [
     {
       "type": "color",
       "id": "bubble_color",
-      "label": "主题颜色",
+      "label": "Theme Color",
       "default": "#000000"
     }
   ]

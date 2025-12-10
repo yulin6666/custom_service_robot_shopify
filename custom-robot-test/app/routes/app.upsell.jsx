@@ -3,7 +3,7 @@ import { useLoaderData, useNavigate, Form } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 
-// 加载所有折扣规则
+// Load all discount rules
 export async function loader({ request }) {
   const { session } = await authenticate.admin(request);
 
@@ -15,7 +15,7 @@ export async function loader({ request }) {
   return { rules, shop: session.shop };
 }
 
-// 处理创建、更新、删除操作
+// Handle create, update, delete operations
 export async function action({ request }) {
   const { session } = await authenticate.admin(request);
   const formData = await request.formData();
@@ -66,16 +66,16 @@ export default function UpsellConfig() {
   const [editingRule, setEditingRule] = useState(null);
 
   return (
-    <s-page heading="凑单推荐配置">
+    <s-page heading="Upsell Recommendation Configuration">
       <s-button slot="primary-action" onClick={() => setShowForm(true)}>
-        添加规则
+        Add Rule
       </s-button>
 
-      <s-section heading="折扣规则列表">
+      <s-section heading="Discount Rules">
         {rules.length === 0 ? (
           <s-box padding="base">
             <s-paragraph>
-              还没有配置任何规则。点击"添加规则"开始配置。
+              No rules configured yet. Click "Add Rule" to get started.
             </s-paragraph>
           </s-box>
         ) : (
@@ -107,7 +107,7 @@ export default function UpsellConfig() {
   );
 }
 
-// 规则卡片组件
+// Rule card component
 function RuleCard({ rule, onEdit }) {
   return (
     <s-box
@@ -121,10 +121,10 @@ function RuleCard({ rule, onEdit }) {
           <s-heading level="3">{rule.name}</s-heading>
           <s-stack direction="inline" gap="base">
             <s-text>
-              满 ${rule.minAmount.toFixed(2)} 享 {rule.discountPercent}% OFF
+              Minimum ${rule.minAmount.toFixed(2)} for {rule.discountPercent}% OFF
             </s-text>
             {rule.recommendTag && (
-              <s-text color="subdued">推荐标签: {rule.recommendTag}</s-text>
+              <s-text color="subdued">Recommended tags: {rule.recommendTag}</s-text>
             )}
           </s-stack>
         </div>
@@ -134,18 +134,18 @@ function RuleCard({ rule, onEdit }) {
             <input type="hidden" name="action" value="toggle" />
             <input type="hidden" name="id" value={rule.id} />
             <s-button type="submit" variant="tertiary">
-              {rule.enabled ? "✓ 已启用" : "✗ 已禁用"}
+              {rule.enabled ? "✓ Enabled" : "✗ Disabled"}
             </s-button>
           </Form>
 
           <s-button onClick={onEdit} variant="secondary">
-            编辑
+            Edit
           </s-button>
 
           <Form
             method="post"
             onSubmit={(e) => {
-              if (!confirm("确定要删除这条规则吗？")) {
+              if (!confirm("Are you sure you want to delete this rule?")) {
                 e.preventDefault();
               }
             }}
@@ -153,7 +153,7 @@ function RuleCard({ rule, onEdit }) {
             <input type="hidden" name="action" value="delete" />
             <input type="hidden" name="id" value={rule.id} />
             <s-button type="submit" variant="destructive">
-              删除
+              Delete
             </s-button>
           </Form>
         </s-stack>
@@ -162,7 +162,7 @@ function RuleCard({ rule, onEdit }) {
   );
 }
 
-// 规则表单组件
+// Rule form component
 function RuleForm({ rule, onClose }) {
   const isEditing = !!rule;
   const [formData, setFormData] = useState({
@@ -200,7 +200,7 @@ function RuleForm({ rule, onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         <s-heading level="2">
-          {isEditing ? "编辑规则" : "添加新规则"}
+          {isEditing ? "Edit Rule" : "Add New Rule"}
         </s-heading>
 
         <Form method="post" onSubmit={onClose}>
@@ -213,18 +213,18 @@ function RuleForm({ rule, onClose }) {
 
           <s-stack direction="block" gap="base">
             <s-text-field
-              label="规则名称"
+              label="Rule Name"
               name="name"
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
               }
-              placeholder="例如：满$60享9折"
+              placeholder="e.g., $60 Minimum for 10% Off"
               required
             />
 
             <s-text-field
-              label="最低金额门槛 ($)"
+              label="Minimum Amount Threshold ($)"
               name="minAmount"
               type="number"
               value={formData.minAmount}
@@ -237,7 +237,7 @@ function RuleForm({ rule, onClose }) {
             />
 
             <s-text-field
-              label="折扣百分比 (% OFF)"
+              label="Discount Percentage (% OFF)"
               name="discountPercent"
               type="number"
               value={formData.discountPercent}
@@ -247,19 +247,19 @@ function RuleForm({ rule, onClose }) {
               step="1"
               min="1"
               max="99"
-              helpText="例如：输入 10 表示 10% OFF (即9折)"
+              helpText="e.g., Enter 10 for 10% OFF"
               required
             />
 
             <s-text-field
-              label="推荐商品标签（可选）"
+              label="Recommended Product Tags (Optional)"
               name="recommendTag"
               value={formData.recommendTag}
               onChange={(e) =>
                 setFormData({ ...formData, recommendTag: e.target.value })
               }
-              placeholder="例如：accessories,socks"
-              helpText="多个标签用英文逗号分隔"
+              placeholder="e.g., accessories,socks"
+              helpText="Separate multiple tags with commas"
             />
 
             <s-checkbox
@@ -269,7 +269,7 @@ function RuleForm({ rule, onClose }) {
                 setFormData({ ...formData, enabled: e.target.checked })
               }
             >
-              启用此规则
+              Enable this rule
             </s-checkbox>
 
             <input
@@ -280,10 +280,10 @@ function RuleForm({ rule, onClose }) {
 
             <s-stack direction="inline" gap="base">
               <s-button type="submit" variant="primary">
-                {isEditing ? "保存" : "创建"}
+                {isEditing ? "Save" : "Create"}
               </s-button>
               <s-button type="button" onClick={onClose}>
-                取消
+                Cancel
               </s-button>
             </s-stack>
           </s-stack>

@@ -1,214 +1,217 @@
-# AI 客服凑单推荐功能 - 使用说明
+# AI Customer Service Upsell Recommendation Feature - Usage Guide
 
-## ✅ 功能已完成
+## ✅ Feature Complete
 
-恭喜！凑单推荐功能已经全部实现完成。以下是使用指南：
+Congratulations! The upsell recommendation feature is fully implemented. Here's how to use it:
 
-## 🎯 核心功能
+## 🎯 Core Features
 
-1. **商家配置折扣规则**（Shopify App 后台）
-2. **自动监听购物车变化**
-3. **AI 生成个性化推荐话术**
-4. **自动弹出聊天窗口展示推荐**
+1. **Merchant Configuration for Discount Rules** (Shopify App Admin)
+2. **Automatic Cart Change Monitoring**
+3. **AI-Generated Personalized Recommendation Messages**
+4. **Auto-opening Chat Window with Recommendations**
 
-## 📖 使用步骤
+## 📖 Usage Steps
 
-### 步骤 1：配置折扣规则
+### Step 1: Configure Discount Rules
 
-1. 登录 Shopify App 后台
-2. 点击导航菜单中的 **"凑单推荐配置"**
-3. 点击 **"添加规则"** 按钮
-4. 填写规则信息：
-   - **规则名称**：如"满$60享9折"
-   - **最低金额门槛**：如 60（表示满$60）
-   - **折扣百分比**：如 10（表示10% OFF，即9折）
-   - **推荐商品标签**（可选）：如"accessories,socks"
-   - **启用状态**：勾选"启用此规则"
-5. 点击 **"创建"**
+1. Log in to Shopify App Admin
+2. Click **"Upsell Recommendation Configuration"** in the navigation menu
+3. Click **"Add Rule"** button
+4. Fill in the rule details:
+   - **Rule Name**: e.g., "$60 Minimum for 10% Off"
+   - **Minimum Amount Threshold**: e.g., 60 (means $60)
+   - **Discount Percentage**: e.g., 10 (means 10% OFF)
+   - **Recommended Product Tags** (Optional): e.g., "accessories,socks"
+   - **Enable Status**: Check "Enable this rule"
+5. Click **"Create"**
 
-### 步骤 2：查看效果
+### Step 2: See It in Action
 
-1. 访问你的商店前台
-2. 添加商品到购物车（金额低于设置的门槛）
-3. 等待 3 秒，聊天窗口会自动弹出
-4. 查看 AI 生成的推荐话术和折扣信息卡片
+1. Visit your store's front-end
+2. Add a product to cart (amount below the threshold)
+3. Wait 3 seconds, chat window will auto-open
+4. View AI-generated recommendation message and discount card
 
-## 💡 配置示例
+## 💡 Configuration Examples
 
-### 示例 1：满额折扣
+### Example 1: Minimum Purchase Discount
 ```
-规则名称：满$60享9折
-最低金额门槛：60
-折扣百分比：10
-推荐商品标签：（留空）
-启用状态：✓
-```
-
-**效果**：用户购物车有 $50 商品时，AI 会提示"再买 $10 就能享受 10% OFF"
-
-### 示例 2：配件凑单
-```
-规则名称：买衬衫送配件折扣
-最低金额门槛：80
-折扣百分比：15
-推荐商品标签：accessories,socks,belts
-启用状态：✓
+Rule Name: $60 Minimum for 10% Off
+Minimum Amount Threshold: 60
+Discount Percentage: 10
+Recommended Product Tags: (leave empty)
+Enable Status: ✓
 ```
 
-**效果**：用户购物车有 $65 商品时，AI 会推荐配件类商品，凑到 $80 享 15% OFF
+**Result**: When user has $50 in cart, AI suggests "Add just $10 more to get 10% OFF"
 
-## 🔧 工作原理
-
+### Example 2: Accessories Bundle
 ```
-用户添加商品到购物车
-     ↓
-前端每3秒检测购物车变化
-     ↓
-发现购物车金额 < 折扣门槛
-     ↓
-调用推荐 API (带购物车信息)
-     ↓
-后端查找适用的折扣规则
-     ↓
-DeepSeek AI 生成个性化话术
-     ↓
-返回推荐结果
-     ↓
-前端自动弹出聊天窗口
-     ↓
-显示 AI 推荐 + 折扣卡片
+Rule Name: Buy Shirts Get Accessories Discount
+Minimum Amount Threshold: 80
+Discount Percentage: 15
+Recommended Product Tags: accessories,socks,belts
+Enable Status: ✓
 ```
 
-## 🎨 界面展示
+**Result**: When user has $65 in cart, AI recommends accessories to reach $80 for 15% OFF
 
-### 商家配置页面
+## 🔧 How It Works
+
 ```
-┌──────────────────────────────────────┐
-│  凑单推荐配置        [+ 添加规则]    │
-├──────────────────────────────────────┤
-│                                      │
-│  ┌────────────────────────────────┐ │
-│  │ 满$60享9折         [✓ 已启用]  │ │
-│  │ 满 $60.00 享 10% OFF            │ │
-│  │                [编辑] [删除]    │ │
-│  └────────────────────────────────┘ │
-│                                      │
-└──────────────────────────────────────┘
+User adds product to cart
+     ↓
+Frontend checks cart every 3 seconds
+     ↓
+Detects cart amount < discount threshold
+     ↓
+Calls recommendation API (with cart info)
+     ↓
+Backend finds applicable discount rule
+     ↓
+DeepSeek AI generates personalized message
+     ↓
+Returns recommendation result
+     ↓
+Frontend auto-opens chat window
+     ↓
+Displays AI recommendation + discount card
 ```
 
-### 用户聊天界面
+## 🎨 Interface Preview
+
+### Merchant Configuration Page
 ```
 ┌──────────────────────────────────┐
-│  AI 客服助手              ×      │
+│  Upsell Config    [+ Add Rule]   │
 ├──────────────────────────────────┤
 │                                  │
-│  您好！我是AI客服助手...         │
+│  ┌────────────────────────────┐ │
+│  │ $60 Min for 10% Off       │ │
+│  │ [✓ Enabled]               │ │
+│  │ Min $60.00 for 10% OFF    │ │
+│  │            [Edit] [Delete] │ │
+│  └────────────────────────────┘ │
+│                                  │
+└──────────────────────────────────┘
+```
+
+### Customer Chat Interface
+```
+┌──────────────────────────────────┐
+│  AI Customer Service      ×      │
+├──────────────────────────────────┤
+│                                  │
+│  Hello! I'm your AI assistant    │
 │                          14:30   │
 │                                  │
 │  ┌──────────────────────────┐   │
-│  │ 亲，再买 $10 就能享受    │   │
-│  │ 10% OFF 啦！算下来能省   │   │
-│  │ $6，超划算哦！💝         │   │
+│  │ Add just $10 more to     │   │
+│  │ get 10% OFF! You'll save │   │
+│  │ $6 - that's a great deal!│   │
+│  │ 💝                        │   │
 │  └──────────────────────────┘   │
 │                          14:31   │
 │                                  │
 │  ┌──────────────────────────┐   │
-│  │ 🎉 满$60享9折             │   │
-│  │ 还差 $10.00 即可享受折扣  │   │
-│  │ 预计节省: $6.00           │   │
+│  │ 🎉 $60 Min for 10% Off   │   │
+│  │ Add $10.00 more to get   │   │
+│  │ discount                 │   │
+│  │ You'll save: $6.00       │   │
 │  └──────────────────────────┘   │
 │                                  │
 ├──────────────────────────────────┤
-│  输入您的问题...         [➤]   │
+│  Type your question...     [➤]  │
 └──────────────────────────────────┘
 ```
 
-## ⚙️ 高级配置
+## ⚙️ Advanced Configuration
 
-### 多规则优先级
+### Multiple Rules Priority
 
-系统会自动选择**门槛最低**的规则进行推荐。例如：
-- 规则 A：满 $60 享 10% OFF
-- 规则 B：满 $100 享 20% OFF
+The system automatically selects the **lowest threshold rule**. For example:
+- Rule A: $60 Minimum for 10% OFF
+- Rule B: $100 Minimum for 20% OFF
 
-用户购物车 $50 时，会推荐规则 A（还差 $10）。
+When user has $50 in cart, Rule A is recommended (only $10 more needed).
 
-### 推荐商品标签
+### Recommended Product Tags
 
-未来版本可以使用标签过滤推荐商品。当前版本专注于折扣提示。
+Future versions can use tags to filter recommended products. Current version focuses on discount notifications.
 
-## 🐛 故障排查
+## 🐛 Troubleshooting
 
-### 1. 推荐不显示
-- 检查是否有启用的规则
-- 确认购物车金额低于门槛
-- 查看浏览器控制台是否有错误
+### 1. Recommendations Not Showing
+- Check if you have enabled rules
+- Verify cart amount is below threshold
+- Check browser console for errors
 
-### 2. AI 话术太死板
-- DeepSeek API 偶尔会失败
-- 系统会自动降级到模板话术
-- 检查 API Key 是否有效
+### 2. AI Messages Too Generic
+- DeepSeek API occasionally fails
+- System automatically falls back to template message
+- Verify API Key is valid
 
-### 3. 配置页面打不开
-- 确认已登录 Shopify App
-- 检查数据库迁移是否成功
-- 查看服务器日志
+### 3. Configuration Page Won't Open
+- Confirm you're logged into Shopify App
+- Check if database migration succeeded
+- View server logs
 
-## 📊 数据库结构
+## 📊 Database Structure
 
 ```sql
--- 折扣规则表
+-- Discount Rules Table
 UpsellRule {
   id              String   (UUID)
-  shop            String   (店铺域名)
-  name            String   (规则名称)
-  minAmount       Float    (最低金额门槛)
-  discountPercent Float    (折扣百分比)
-  recommendTag    String?  (推荐商品标签)
-  enabled         Boolean  (是否启用)
+  shop            String   (store domain)
+  name            String   (rule name)
+  minAmount       Float    (minimum amount threshold)
+  discountPercent Float    (discount percentage)
+  recommendTag    String?  (recommended product tags)
+  enabled         Boolean  (enabled status)
   createdAt       DateTime
   updatedAt       DateTime
 }
 ```
 
-## 🔐 安全性
+## 🔐 Security
 
-**注意**：当前 DeepSeek API Key 硬编码在代码中，仅适合开发测试。
+**Note**: Current DeepSeek API Key is hardcoded in code, only suitable for development.
 
-**生产环境建议**：
-1. 将 API Key 移到环境变量
-2. 添加请求频率限制
-3. 验证请求来源
+**Production Recommendations**:
+1. Move API Key to environment variables
+2. Add request rate limiting
+3. Validate request sources
 
-## 📈 后续优化方向
+## 📈 Future Improvements
 
-1. **商品推荐**：调用 Shopify API 查询具体商品
-2. **A/B 测试**：测试不同话术的转化率
-3. **数据统计**：记录推荐效果、接受率
-4. **智能推荐**：基于用户行为推荐商品
-5. **多语言支持**：根据店铺语言生成话术
+1. **Product Recommendations**: Query actual products from Shopify API
+2. **A/B Testing**: Test different message variations for conversion rates
+3. **Analytics**: Track recommendation effectiveness and acceptance rates
+4. **Smart Recommendations**: Recommend based on user behavior
+5. **Multi-language Support**: Generate messages based on store language
 
-## 🎉 测试场景
+## 🎉 Test Scenarios
 
-### 场景 1：用户添加低价商品
-1. 添加 $30 商品到购物车
-2. 等待 3 秒
-3. 聊天窗口弹出
-4. AI：「亲，再买 $30 就能享受 10% OFF 啦！」
+### Scenario 1: User Adds Low-Price Item
+1. Add $30 product to cart
+2. Wait 3 seconds
+3. Chat window opens
+4. AI: "Add just $30 more to get 10% OFF!"
 
-### 场景 2：用户逐步加购
-1. 添加 $25 商品
-2. 继续添加 $25 商品（总计 $50）
-3. AI 更新推荐：「还差 $10 哦！」
+### Scenario 2: User Gradually Adds Items
+1. Add $25 product
+2. Continue adding $25 product (total $50)
+3. AI updates: "Just $10 more!"
 
-### 场景 3：用户达到门槛
-1. 购物车总计 $60+
-2. 不再显示推荐（已达标）
+### Scenario 3: User Reaches Threshold
+1. Cart total is $60+
+2. No more recommendations shown (threshold reached)
 
 ---
 
-**开发完成时间**: 2025-12-09
-**版本**: v1.0
-**作者**: Claude Code
+**Development Completed**: 2025-12-09
+**Version**: v1.0
+**Author**: Claude Code
 
-**祝使用愉快！🎊**
+**Enjoy using it! 🎊**

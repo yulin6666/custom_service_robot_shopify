@@ -1,58 +1,58 @@
-// 浏览器控制台调试脚本
-// 请在商店前端页面的浏览器控制台粘贴运行此代码
+// Browser console debugging script
+// Copy and paste this code into the browser console on your store's frontend page
 
 (async function debugRecommendation() {
-  console.log('=== 开始调试凑单推荐功能 ===');
+  console.log('=== Starting recommendation system debug ===');
 
-  // 1. 获取当前购物车
-  console.log('1. 获取购物车信息...');
+  // 1. Get current cart
+  console.log('1. Fetching cart information...');
   const cartResponse = await fetch('/cart.js');
   const cart = await cartResponse.json();
 
-  console.log('购物车数据:', cart);
-  console.log('商品数量:', cart.item_count);
-  console.log('总价（分）:', cart.total_price);
-  console.log('总价（美元）:', (cart.total_price / 100).toFixed(2));
+  console.log('Cart data:', cart);
+  console.log('Item count:', cart.item_count);
+  console.log('Total price (cents):', cart.total_price);
+  console.log('Total price (USD):', (cart.total_price / 100).toFixed(2));
 
-  // 2. 获取店铺域名
+  // 2. Get store domain
   const shop = window.Shopify?.shop || document.querySelector('meta[name="shopify-shop"]')?.content;
-  console.log('店铺域名:', shop);
+  console.log('Store domain:', shop);
 
   if (!shop) {
-    console.error('❌ 无法获取店铺域名，请检查页面');
+    console.error('❌ Unable to get store domain. Please check the page.');
     return;
   }
 
-  // 3. 调用推荐 API
-  console.log('2. 调用推荐 API...');
-  console.log('请求参数:', { cart, shop });
+  // 3. Call recommendation API
+  console.log('2. Calling recommendation API...');
+  console.log('Request parameters:', { cart, shop });
 
   try {
-    const response = await fetch('/api/recommendations', {
+    const response = await fetch('/apps/chat-proxy/recommendations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cart, shop })
     });
 
-    console.log('API响应状态:', response.status, response.statusText);
+    console.log('API response status:', response.status, response.statusText);
 
     const data = await response.json();
-    console.log('API返回数据:', data);
+    console.log('API response data:', data);
 
     if (data.hasRecommendation) {
-      console.log('✓ 有推荐！');
-      console.log('推荐规则:', data.recommendation.rule);
-      console.log('AI话术:', data.recommendation.aiMessage);
+      console.log('✓ Recommendation found!');
+      console.log('Recommendation rule:', data.recommendation.rule);
+      console.log('AI message:', data.recommendation.aiMessage);
     } else {
-      console.log('⚠️  没有适用的推荐规则');
-      console.log('可能原因：');
-      console.log('- 购物车金额已超过所有规则的门槛');
-      console.log('- 没有启用的规则');
-      console.log('- shop参数不匹配');
+      console.log('⚠️  No applicable recommendation rules');
+      console.log('Possible reasons:');
+      console.log('- Cart total exceeds all rule thresholds');
+      console.log('- No enabled rules');
+      console.log('- Shop parameter does not match');
     }
   } catch (error) {
-    console.error('❌ API调用失败:', error);
+    console.error('❌ API call failed:', error);
   }
 
-  console.log('=== 调试完成 ===');
+  console.log('=== Debugging complete ===');
 })();
