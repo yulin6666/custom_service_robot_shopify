@@ -23,12 +23,13 @@ export async function action({ request }) {
       );
     }
 
-    const { cart, shop } = body;
+    const { cart, shop, triggerType = 'cart-add' } = body;
 
     console.log("[RecommendationAPI] Parameters:", {
       shop,
       cart_total: cart?.total_price,
       cart_items: cart?.item_count,
+      triggerType,
     });
 
     if (!cart || !shop) {
@@ -60,22 +61,37 @@ export async function action({ request }) {
 
     let applicableRules;
     try {
-      // Only show recommendations when cart is within $10 of the target threshold
-      // Example: For a $100 rule, only recommend when cart is $90-$100
-      applicableRules = await db.upsellRule.findMany({
-        where: {
-          shop,
-          enabled: true,
-          minAmount: {
-            gt: currentAmount, // Cart amount < rule threshold
-            lte: currentAmount + 10, // Cart amount >= rule threshold - 10
-          },
+      // Determine query based on trigger type
+      const isHesitationTrigger = triggerType === 'hesitation';
+      const proximityWindow = isHesitationTrigger ? 0 : 10; // No proximity limit for hesitation triggers
+
+      console.log(`[RecommendationAPI] Query rules for triggerType: ${triggerType}, isHesitation: ${isHesitationTrigger}`);
+
+      // Build the where clause conditionally
+      const whereClause = {
+        shop,
+        enabled: true,
+        minAmount: {
+          gt: currentAmount, // Cart amount < rule threshold
+          [isHesitationTrigger ? 'gte' : 'lte']: currentAmount + proximityWindow,
         },
-        orderBy: { minAmount: "asc" }, // Select the lowest threshold rule
-        take: 1,
+      };
+
+      // For hesitation trigger, filter by triggerOnHesitation = true
+      if (isHesitationTrigger) {
+        whereClause.triggerOnHesitation = true;
+      } else {
+        // For cart-add trigger, filter by triggerOnCartAdd = true
+        whereClause.triggerOnCartAdd = true;
+      }
+
+      applicableRules = await db.upsellRule.findMany({
+        where: whereClause,
+        orderBy: { minAmount: "asc" },
+        take: isHesitationTrigger ? undefined : 1, // Return all for hesitation, just 1 for cart-add
       });
-      console.log("[RecommendationAPI] Query result:", applicableRules.length, "rules",
-        applicableRules.length > 0 ? `(rule: ${applicableRules[0].name})` : "");
+      console.log(`[RecommendationAPI] Query result: ${applicableRules.length} rules for trigger ${triggerType}`,
+        applicableRules.length > 0 ? `(first rule: ${applicableRules[0].name})` : "");
     } catch (dbError) {
       console.error("[RecommendationAPI] ❌ Database query failed:", dbError.message);
       console.error("[RecommendationAPI] Database error stack:", dbError.stack);
@@ -95,17 +111,45 @@ export async function action({ request }) {
       );
     }
 
+    // Handle hesitation trigger with multiple rules
+    if (triggerType === 'hesitation') {
+      console.log(`[RecommendationAPI] Processing ${applicableRules.length} rules for hesitation trigger`);
+      const recommendations = await Promise.all(
+        applicableRules.map(async (rule) => {
+          const gapAmount = rule.minAmount - currentAmount;
+          const aiMessage = await generateAIMessage(cart, rule, gapAmount, rule.conversationPersona);
+          const savings = (rule.minAmount * rule.discountPercent) / 100;
+          return {
+            aiMessage,
+            rule: {
+              name: rule.name,
+              minAmount: rule.minAmount,
+              discountPercent: rule.discountPercent,
+              savings: savings.toFixed(2),
+              gapAmount: gapAmount.toFixed(2),
+            },
+          };
+        })
+      );
+
+      return new Response(
+        JSON.stringify({
+          hasRecommendation: true,
+          recommendations,
+          triggerType: "hesitation",
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    // Handle cart-add trigger with single rule (existing logic)
     const rule = applicableRules[0];
-
-    // 2. Calculate how much customer needs to add to cart
-    const targetAmount = rule.minAmount;
-    const gapAmount = targetAmount - currentAmount;
-
-    // 3. Generate AI recommendation message
-    const aiMessage = await generateAIMessage(cart, rule, gapAmount);
-
-    // 4. Calculate savings amount
-    const savings = (targetAmount * rule.discountPercent) / 100;
+    const gapAmount = rule.minAmount - currentAmount;
+    const aiMessage = await generateAIMessage(cart, rule, gapAmount, rule.conversationPersona);
+    const savings = (rule.minAmount * rule.discountPercent) / 100;
 
     return new Response(
       JSON.stringify({
@@ -120,6 +164,7 @@ export async function action({ request }) {
             gapAmount: gapAmount.toFixed(2),
           },
         },
+        triggerType: "cart-add",
       }),
       {
         status: 200,
@@ -148,15 +193,40 @@ export async function action({ request }) {
 /**
  * Generate recommendation message using DeepSeek AI
  */
-async function generateAIMessage(cart, rule, gapAmount) {
-  console.log("[AIGeneration] Preparing to generate recommendation message");
+async function generateAIMessage(cart, rule, gapAmount, persona = 'friendly-advisor') {
+  console.log(`[AIGeneration] Preparing to generate recommendation message with persona: ${persona}`);
 
-  const systemPrompt = `You are a professional e-commerce customer service representative. Generate friendly, casual product recommendations for customers to add items to reach a discount threshold.
+  // Define system prompts for different personas
+  const systemPrompts = {
+    'enthusiastic-urgent': `You are an energetic e-commerce sales assistant focused on creating urgency and excitement. Generate enthusiastic product recommendations to help customers reach a discount threshold.
 Requirements:
-- Use friendly and warm tone
+- Use energetic, exciting, and enthusiastic tone
+- Create a sense of urgency - emphasize limited-time deals and FOMO (fear of missing out)
+- Highlight how much they'll SAVE and the incredible value
+- Use action-oriented language ("Don't miss out!", "Grab it now!")
+- Keep it 1-2 sentences, punchy and compelling
+- Include relevant emojis for emphasis`,
+
+    'friendly-advisor': `You are a warm and helpful shopping advisor. Generate friendly product recommendations for customers to add items to reach a discount threshold.
+Requirements:
+- Use friendly, warm, and conversational tone
 - Highlight the discount benefit so customers feel they're getting a good deal
+- Be empowering and focus on helping them make the best purchase decision
 - Keep it to 1-2 sentences, concise and persuasive
-- Emphasize the benefit of reaching the threshold`;
+- Emphasize the benefit of reaching the threshold
+- Use a helpful, consultative approach`,
+
+    'professional-cool': `You are a sophisticated and understated e-commerce professional. Generate refined product recommendations for customers to reach a discount threshold.
+Requirements:
+- Use professional, formal, and sophisticated tone
+- Focus on value and rational benefits (savings, quality, practicality)
+- Be understated but compelling - let the numbers speak
+- Keep it 1-2 sentences, elegant and concise
+- Avoid excessive exclamation marks or casual language
+- Appeal to the customer's sense of smart decision-making`
+  };
+
+  const systemPrompt = systemPrompts[persona] || systemPrompts['friendly-advisor'];
 
   const userPrompt = `
 Cart Information:

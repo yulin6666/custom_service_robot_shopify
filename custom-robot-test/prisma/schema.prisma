@@ -31,15 +31,28 @@ model Session {
   emailVerified Boolean?  @default(false)
 }
 
-// 凑单推荐折扣规则
+// Upsell recommendation discount rules
 model UpsellRule {
-  id            String   @id @default(uuid())
-  shop          String   // 店铺域名
-  name          String   // 规则名称，如"满$60享9折"
-  minAmount     Float    // 最低金额门槛，如 60.0
-  discountPercent Float  // 折扣百分比，如 10 表示 10% OFF (9折)
-  recommendTag  String?  // 推荐的商品标签，如 "accessories,socks"
-  enabled       Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                   String   @id @default(uuid())
+  shop                 String   // Store domain
+  name                 String   // Rule name, e.g., "$60 Minimum for 10% Off"
+  minAmount            Float    // Minimum amount threshold, e.g., 60.0
+  discountPercent      Float    // Discount percentage, e.g., 10 for 10% OFF
+  recommendTag         String?  // Recommended product tags, e.g., "accessories,socks"
+  enabled              Boolean  @default(true)
+  triggerOnCartAdd     Boolean  @default(true)    // Trigger immediately when items added
+  triggerOnHesitation  Boolean  @default(false)   // Trigger after delay (hesitation)
+  conversationPersona  String   @default("friendly-advisor") // AI personality
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 }
+
+// Global upsell settings per shop
+model UpsellSettings {
+  id              String   @id @default(uuid())
+  shop            String   @unique
+  hesitationDelay Int      @default(5) // Seconds to wait before hesitation trigger
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+

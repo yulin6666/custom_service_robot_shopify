@@ -369,9 +369,36 @@
     }
   });
 
-  // ========== Cart watching functionality ==========
+  // ========== Cart watching functionality with hesitation support ==========
   let lastCartState = null;
   let recommendationShown = false;
+  let lastCartUpdateTime = Date.now();
+  let hesitationTimer = null;
+  let hesitationDelay = 5; // Default delay in seconds
+
+  // Initialize hesitation delay from global settings or API
+  async function initializeHesitationDelay() {
+    try {
+      // Try to get settings from the app
+      const response = await fetch('/apps/chat-proxy/recommendations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cart: { total_price: 0, item_count: 0, items: [] },
+          shop: window.Shopify?.shop || '{{ shop.permanent_domain }}',
+          triggerType: 'init-settings'
+        })
+      });
+      // For now, we'll use the default delay. In a production app,
+      // you would fetch this from a settings endpoint
+      console.log('[CartWatcher] Initialized with hesitation delay:', hesitationDelay, 'seconds');
+    } catch (error) {
+      console.log('[CartWatcher] Using default hesitation delay:', hesitationDelay, 'seconds');
+    }
+  }
+
+  // Initialize on load
+  initializeHesitationDelay();
 
   // Watch for cart changes
   async function watchCart() {
@@ -395,12 +422,29 @@
       // Check if cart has changed
       if (cartStateStr !== lastCartState) {
         lastCartState = cartStateStr;
+        lastCartUpdateTime = Date.now(); // Update last cart update time
         console.log('[CartWatcher] Cart has changed');
+
+        // Clear existing hesitation timer
+        if (hesitationTimer) {
+          clearTimeout(hesitationTimer);
+          console.log('[CartWatcher] Cleared existing hesitation timer');
+        }
 
         // If cart has items and we haven't shown recommendation yet
         if (cart.item_count > 0 && !recommendationShown) {
-          console.log('[CartWatcher] Preparing to fetch recommendations...');
-          await handleCartChange(cart);
+          console.log('[CartWatcher] Preparing to handle cart change...');
+
+          // Fetch cart-add recommendations immediately
+          await handleCartChange(cart, 'cart-add');
+
+          // Set up hesitation timer for showing all available discounts
+          hesitationTimer = setTimeout(async () => {
+            console.log('[CartWatcher] Hesitation timeout triggered, fetching hesitation recommendations');
+            await handleCartChange(cart, 'hesitation');
+          }, hesitationDelay * 1000);
+
+          console.log(`[CartWatcher] Hesitation timer set for ${hesitationDelay} seconds`);
         }
       }
     } catch (error) {
@@ -409,13 +453,14 @@
   }
 
   // Handle cart change
-  async function handleCartChange(cart) {
+  async function handleCartChange(cart, triggerType = 'cart-add') {
     try {
       const shop = window.Shopify?.shop || '{{ shop.permanent_domain }}';
       console.log('[RecommendationAPI] Preparing to call API...', {
         shop: shop,
         cart_total: cart.total_price,
-        cart_items: cart.items.length
+        cart_items: cart.items.length,
+        triggerType: triggerType
       });
 
       // Get recommendations (using App Proxy)
@@ -424,7 +469,8 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           cart,
-          shop: shop
+          shop: shop,
+          triggerType: triggerType
         })
       });
 
@@ -445,11 +491,26 @@
 
         // Wait for window animation to complete
         setTimeout(() => {
-          // Display AI recommendation message
-          addMessage(data.recommendation.aiMessage);
+          // Handle single recommendation (cart-add trigger)
+          if (data.triggerType === 'cart-add' && data.recommendation) {
+            // Display AI recommendation message
+            addMessage(data.recommendation.aiMessage);
 
-          // Display discount card
-          addDiscountCard(data.recommendation.rule);
+            // Display discount card
+            addDiscountCard(data.recommendation.rule);
+          }
+          // Handle multiple recommendations (hesitation trigger)
+          else if (data.triggerType === 'hesitation' && data.recommendations) {
+            console.log(`[RecommendationAPI] Displaying ${data.recommendations.length} hesitation recommendations`);
+
+            // Display each recommendation with stagger
+            data.recommendations.forEach((rec, index) => {
+              setTimeout(() => {
+                addMessage(rec.aiMessage);
+                addDiscountCard(rec.rule);
+              }, index * 500); // 500ms stagger between messages
+            });
+          }
         }, 300);
       } else {
         console.log('[RecommendationAPI] ⚠️ No recommendations available');
