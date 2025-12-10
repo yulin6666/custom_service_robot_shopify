@@ -59,15 +59,53 @@ export async function action({ request }) {
 
     console.log("[RecommendationAPI] Query rules for shop:", shop, "current amount:", currentAmount);
 
+    let globalSettings;
     let applicableRules;
     try {
-      // Determine query based on trigger type
+      // Fetch global settings for this shop
+      globalSettings = await db.upsellSettings.findUnique({
+        where: { shop },
+      });
+
+      if (!globalSettings) {
+        console.log("[RecommendationAPI] ⚠️ No global settings found for shop:", shop);
+        return new Response(
+          JSON.stringify({ hasRecommendation: false }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      console.log("[RecommendationAPI] Global settings loaded:", {
+        triggerOnCartAdd: globalSettings.triggerOnCartAdd,
+        triggerOnHesitation: globalSettings.triggerOnHesitation,
+        conversationPersona: globalSettings.conversationPersona,
+      });
+
+      // Determine query based on trigger type and global settings
       const isHesitationTrigger = triggerType === 'hesitation';
+
+      // Check if this trigger type is enabled globally
+      if (isHesitationTrigger && !globalSettings.triggerOnHesitation) {
+        console.log("[RecommendationAPI] Hesitation trigger is disabled globally");
+        return new Response(
+          JSON.stringify({ hasRecommendation: false }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (!isHesitationTrigger && !globalSettings.triggerOnCartAdd) {
+        console.log("[RecommendationAPI] Cart-add trigger is disabled globally");
+        return new Response(
+          JSON.stringify({ hasRecommendation: false }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
       const proximityWindow = isHesitationTrigger ? 0 : 10; // No proximity limit for hesitation triggers
 
       console.log(`[RecommendationAPI] Query rules for triggerType: ${triggerType}, isHesitation: ${isHesitationTrigger}`);
 
-      // Build the where clause conditionally
+      // Build the where clause (no longer checking per-rule trigger settings)
       const whereClause = {
         shop,
         enabled: true,
@@ -76,14 +114,6 @@ export async function action({ request }) {
           [isHesitationTrigger ? 'gte' : 'lte']: currentAmount + proximityWindow,
         },
       };
-
-      // For hesitation trigger, filter by triggerOnHesitation = true
-      if (isHesitationTrigger) {
-        whereClause.triggerOnHesitation = true;
-      } else {
-        // For cart-add trigger, filter by triggerOnCartAdd = true
-        whereClause.triggerOnCartAdd = true;
-      }
 
       applicableRules = await db.upsellRule.findMany({
         where: whereClause,
@@ -117,7 +147,7 @@ export async function action({ request }) {
       const recommendations = await Promise.all(
         applicableRules.map(async (rule) => {
           const gapAmount = rule.minAmount - currentAmount;
-          const aiMessage = await generateAIMessage(cart, rule, gapAmount, rule.conversationPersona);
+          const aiMessage = await generateAIMessage(cart, rule, gapAmount, globalSettings.conversationPersona);
           const savings = (rule.minAmount * rule.discountPercent) / 100;
           return {
             aiMessage,
@@ -148,7 +178,7 @@ export async function action({ request }) {
     // Handle cart-add trigger with single rule (existing logic)
     const rule = applicableRules[0];
     const gapAmount = rule.minAmount - currentAmount;
-    const aiMessage = await generateAIMessage(cart, rule, gapAmount, rule.conversationPersona);
+    const aiMessage = await generateAIMessage(cart, rule, gapAmount, globalSettings.conversationPersona);
     const savings = (rule.minAmount * rule.discountPercent) / 100;
 
     return new Response(

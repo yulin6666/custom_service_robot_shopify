@@ -33,26 +33,26 @@ model Session {
 
 // Upsell recommendation discount rules
 model UpsellRule {
-  id                   String   @id @default(uuid())
-  shop                 String   // Store domain
-  name                 String   // Rule name, e.g., "$60 Minimum for 10% Off"
-  minAmount            Float    // Minimum amount threshold, e.g., 60.0
-  discountPercent      Float    // Discount percentage, e.g., 10 for 10% OFF
-  recommendTag         String?  // Recommended product tags, e.g., "accessories,socks"
-  enabled              Boolean  @default(true)
-  triggerOnCartAdd     Boolean  @default(true)    // Trigger immediately when items added
-  triggerOnHesitation  Boolean  @default(false)   // Trigger after delay (hesitation)
-  conversationPersona  String   @default("friendly-advisor") // AI personality
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id              String   @id @default(uuid())
+  shop            String   // Store domain
+  name            String   // Rule name, e.g., "$60 Minimum for 10% Off"
+  minAmount       Float    // Minimum amount threshold, e.g., 60.0
+  discountPercent Float    // Discount percentage, e.g., 10 for 10% OFF
+  recommendTag    String?  // Recommended product tags, e.g., "accessories,socks"
+  enabled         Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 // Global upsell settings per shop
 model UpsellSettings {
-  id              String   @id @default(uuid())
-  shop            String   @unique
-  hesitationDelay Int      @default(5) // Seconds to wait before hesitation trigger
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                   String   @id @default(uuid())
+  shop                 String   @unique
+  triggerOnCartAdd     Boolean  @default(true)    // Trigger immediately when items added
+  triggerOnHesitation  Boolean  @default(true)    // Trigger after delay (hesitation)
+  hesitationDelay      Int      @default(5)       // Seconds to wait before hesitation trigger
+  conversationPersona  String   @default("friendly-advisor") // AI personality for all rules
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 }
 

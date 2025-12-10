@@ -40,9 +40,6 @@ export async function action({ request }) {
         discountPercent: parseFloat(formData.get("discountPercent")),
         recommendTag: formData.get("recommendTag") || null,
         enabled: formData.get("enabled") === "true",
-        triggerOnCartAdd: formData.get("triggerOnCartAdd") === "true",
-        triggerOnHesitation: formData.get("triggerOnHesitation") === "true",
-        conversationPersona: formData.get("conversationPersona") || "friendly-advisor",
       },
     });
   } else if (action === "update") {
@@ -54,9 +51,6 @@ export async function action({ request }) {
         discountPercent: parseFloat(formData.get("discountPercent")),
         recommendTag: formData.get("recommendTag") || null,
         enabled: formData.get("enabled") === "true",
-        triggerOnCartAdd: formData.get("triggerOnCartAdd") === "true",
-        triggerOnHesitation: formData.get("triggerOnHesitation") === "true",
-        conversationPersona: formData.get("conversationPersona") || "friendly-advisor",
       },
     });
   } else if (action === "delete") {
@@ -76,7 +70,10 @@ export async function action({ request }) {
     await db.upsellSettings.update({
       where: { shop: session.shop },
       data: {
+        triggerOnCartAdd: formData.get("triggerOnCartAdd") === "on",
+        triggerOnHesitation: formData.get("triggerOnHesitation") === "on",
         hesitationDelay: parseInt(formData.get("hesitationDelay")) || 5,
+        conversationPersona: formData.get("conversationPersona") || "friendly-advisor",
       },
     });
   }
@@ -89,6 +86,9 @@ export default function UpsellConfig() {
   const [showForm, setShowForm] = useState(false);
   const [editingRule, setEditingRule] = useState(null);
   const [hesitationDelay, setHesitationDelay] = useState(settings?.hesitationDelay || 5);
+  const [triggerOnCartAdd, setTriggerOnCartAdd] = useState(settings?.triggerOnCartAdd !== false);
+  const [triggerOnHesitation, setTriggerOnHesitation] = useState(settings?.triggerOnHesitation !== false);
+  const [conversationPersona, setConversationPersona] = useState(settings?.conversationPersona || "friendly-advisor");
 
   return (
     <s-page heading="Upsell Recommendation Configuration">
@@ -99,6 +99,33 @@ export default function UpsellConfig() {
       <s-section heading="Global Settings">
         <Form method="post">
           <s-stack direction="block" gap="base">
+            {/* Trigger Settings */}
+            <div style={{ fontSize: "14px", fontWeight: "bold", marginBottom: "8px" }}>
+              Trigger Settings
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                name="triggerOnCartAdd"
+                checked={triggerOnCartAdd}
+                onChange={(e) => setTriggerOnCartAdd(e.target.checked)}
+                style={{ width: "16px", height: "16px", cursor: "pointer" }}
+              />
+              <span>Trigger when items are added to cart</span>
+            </label>
+
+            <label style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                name="triggerOnHesitation"
+                checked={triggerOnHesitation}
+                onChange={(e) => setTriggerOnHesitation(e.target.checked)}
+                style={{ width: "16px", height: "16px", cursor: "pointer" }}
+              />
+              <span>Trigger on customer hesitation (after delay)</span>
+            </label>
+
+            {/* Hesitation Delay */}
             <s-text-field
               label="Hesitation Delay (seconds)"
               name="hesitationDelay"
@@ -110,6 +137,34 @@ export default function UpsellConfig() {
               helpText="Time to wait after user adds items before showing hesitation-based recommendations"
               required
             />
+
+            {/* AI Conversation Style */}
+            <div style={{ fontSize: "14px", fontWeight: "bold", marginBottom: "8px" }}>
+              AI Conversation Style
+            </div>
+            <div style={{ marginBottom: "12px" }}>
+              <label style={{ display: "block", marginBottom: "4px", fontSize: "14px" }}>
+                Persona
+              </label>
+              <select
+                name="conversationPersona"
+                value={conversationPersona}
+                onChange={(e) => setConversationPersona(e.target.value)}
+                style={{
+                  width: "100%",
+                  padding: "8px 12px",
+                  border: "1px solid #e0e0e0",
+                  borderRadius: "4px",
+                  fontSize: "14px",
+                  fontFamily: "inherit",
+                }}
+              >
+                <option value="enthusiastic-urgent">🔥 Enthusiastic & Urgent</option>
+                <option value="friendly-advisor">🤝 Friendly Advisor</option>
+                <option value="professional-cool">🧐 Professional & Cool</option>
+              </select>
+            </div>
+
             <input type="hidden" name="action" value="update-settings" />
             <s-button type="submit" variant="primary">
               Save Settings
@@ -218,9 +273,6 @@ function RuleForm({ rule, onClose }) {
     discountPercent: rule?.discountPercent || 10,
     recommendTag: rule?.recommendTag || "",
     enabled: rule?.enabled !== false,
-    triggerOnCartAdd: rule?.triggerOnCartAdd !== false, // Default true
-    triggerOnHesitation: rule?.triggerOnHesitation || false, // Default false
-    conversationPersona: rule?.conversationPersona || "friendly-advisor", // Default friendly
   });
 
   return (
@@ -324,67 +376,6 @@ function RuleForm({ rule, onClose }) {
               />
               <span>Enable this rule</span>
             </label>
-
-            <s-divider />
-
-            <div style={{ fontSize: "14px", fontWeight: "bold", marginBottom: "8px" }}>
-              Trigger Settings
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px", cursor: "pointer" }}>
-              <input
-                type="checkbox"
-                name="triggerOnCartAdd"
-                checked={formData.triggerOnCartAdd}
-                onChange={(e) =>
-                  setFormData({ ...formData, triggerOnCartAdd: e.target.checked })
-                }
-                style={{ width: "16px", height: "16px", cursor: "pointer" }}
-              />
-              <span>Trigger when items are added to cart</span>
-            </label>
-
-            <label style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px", cursor: "pointer" }}>
-              <input
-                type="checkbox"
-                name="triggerOnHesitation"
-                checked={formData.triggerOnHesitation}
-                onChange={(e) =>
-                  setFormData({ ...formData, triggerOnHesitation: e.target.checked })
-                }
-                style={{ width: "16px", height: "16px", cursor: "pointer" }}
-              />
-              <span>Trigger on customer hesitation (after delay)</span>
-            </label>
-
-            <s-divider />
-
-            <div style={{ fontSize: "14px", fontWeight: "bold", marginBottom: "8px" }}>
-              AI Conversation Style
-            </div>
-            <div style={{ marginBottom: "12px" }}>
-              <label style={{ display: "block", marginBottom: "4px", fontSize: "14px" }}>
-                Persona
-              </label>
-              <select
-                name="conversationPersona"
-                value={formData.conversationPersona}
-                onChange={(e) =>
-                  setFormData({ ...formData, conversationPersona: e.target.value })
-                }
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  border: "1px solid #e0e0e0",
-                  borderRadius: "4px",
-                  fontSize: "14px",
-                  fontFamily: "inherit",
-                }}
-              >
-                <option value="enthusiastic-urgent">🔥 Enthusiastic & Urgent</option>
-                <option value="friendly-advisor">🤝 Friendly Advisor</option>
-                <option value="professional-cool">🧐 Professional & Cool</option>
-              </select>
-            </div>
 
             <s-stack direction="inline" gap="base">
               <s-button type="submit" variant="primary">
