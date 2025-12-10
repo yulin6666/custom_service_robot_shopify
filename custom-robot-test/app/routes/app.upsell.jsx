@@ -91,7 +91,7 @@ export default function UpsellConfig() {
   const [conversationPersona, setConversationPersona] = useState(settings?.conversationPersona || "friendly-advisor");
 
   return (
-    <s-page heading="Upsell Recommendation Configuration">
+    <s-page heading="Discount Reminder Bot Plugin Settings">
       <s-button slot="primary-action" onClick={() => setShowForm(true)}>
         Add Rule
       </s-button>

@@ -1,4 +1,4 @@
-# AI Customer Service Upsell Recommendation Feature - Implementation Plan
+# Discount Reminder Bot Plugin - Implementation Plan
 
 ## Feature Objectives
 
@@ -254,7 +254,7 @@ export default function UpsellConfig() {
   const submit = useSubmit();
 
   return (
-    <s-page heading="Upsell Recommendation Configuration">
+    <s-page heading="Discount Reminder Bot Plugin Settings">
       <s-card>
         <s-section heading="Discount Rules">
           {rules.map(rule => (
@@ -367,7 +367,7 @@ Generate a recommendation message to encourage the user to buy the recommended p
 
 ```
 ┌──────────────────────────────────────────┐
-│  Upsell Recommendation Configuration     │
+│  Discount Reminder Bot Plugin Settings   │
 ├──────────────────────────────────────────┤
 │                                          │
 │  Rule List:                              │
