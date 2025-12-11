@@ -106,14 +106,29 @@ export async function action({ request }) {
       console.log(`[RecommendationAPI] Query rules for triggerType: ${triggerType}, isHesitation: ${isHesitationTrigger}`);
 
       // Build the where clause (no longer checking per-rule trigger settings)
-      const whereClause = {
-        shop,
-        enabled: true,
-        minAmount: {
-          gt: currentAmount, // Cart amount < rule threshold
-          [isHesitationTrigger ? 'gte' : 'lte']: currentAmount + proximityWindow,
-        },
-      };
+      let whereClause;
+      if (isHesitationTrigger) {
+        // For hesitation: return ALL rules above current amount (no proximity window)
+        whereClause = {
+          shop,
+          enabled: true,
+          minAmount: {
+            gt: currentAmount,
+          },
+        };
+      } else {
+        // For cart-add: return rules within proximity window
+        whereClause = {
+          shop,
+          enabled: true,
+          minAmount: {
+            gt: currentAmount,
+            lte: currentAmount + proximityWindow,
+          },
+        };
+      }
+
+      console.log("[RecommendationAPI] Query clause:", JSON.stringify(whereClause, null, 2));
 
       applicableRules = await db.upsellRule.findMany({
         where: whereClause,
