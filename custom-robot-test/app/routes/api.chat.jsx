@@ -1,40 +1,62 @@
 import crypto from "crypto";
+import { checkRateLimit, getRemainingRequests } from "../utils/rate-limit.server";
+
+// DeepSeek API Configuration - Load from environment variables
+const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY;
+const DEEPSEEK_API_URL = process.env.DEEPSEEK_API_URL || "https://api.deepseek.com/v1/chat/completions";
+
+// Validate that API key is configured
+if (!DEEPSEEK_API_KEY) {
+  console.error("[ChatAPI] ❌ DEEPSEEK_API_KEY environment variable not set");
+}
 
 // 会话存储（内存中，重启后会丢失）
+// TODO: 迁移到数据库存储
 const sessions = new Map();
-
-// DeepSeek API 配置
-const DEEPSEEK_API_KEY = "sk-c62c4cde8fe747faa4d919780339295f";
-const DEEPSEEK_API_URL = "https://api.deepseek.com/v1/chat/completions";
 
 /**
  * 调用 DeepSeek API
  */
 async function callDeepSeek(messages) {
   try {
-    const response = await fetch(DEEPSEEK_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${DEEPSEEK_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: "deepseek-chat",
-        messages: messages,
-        temperature: 0.7,
-        max_tokens: 2000,
-      }),
-    });
+    // Add timeout using AbortController (15 second timeout for chat)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`DeepSeek API 错误: ${response.status} - ${errorText}`);
+    try {
+      const response = await fetch(DEEPSEEK_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${DEEPSEEK_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: "deepseek-chat",
+          messages: messages,
+          temperature: 0.7,
+          max_tokens: 2000,
+        }),
+        signal: controller.signal, // Pass abort signal for timeout
+      });
+
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`DeepSeek API 错误: ${response.status}`);
+      }
+
+      const data = await response.json();
+      return data.choices[0].message.content;
+    } catch (fetchError) {
+      clearTimeout(timeoutId);
+      if (fetchError.name === 'AbortError') {
+        throw new Error('DeepSeek API 请求超时 (15秒)');
+      }
+      throw fetchError;
     }
-
-    const data = await response.json();
-    return data.choices[0].message.content;
   } catch (error) {
-    console.error("调用 DeepSeek API 失败:", error);
+    console.error("[ChatAPI] DeepSeek API call failed:", error.message);
     throw error;
   }
 }
@@ -64,12 +86,23 @@ function getOrCreateSession(sessionId) {
 
 /**
  * POST /apps/api/chat
- * 处理聊天请求
+ * 处理聊天请求 - 需要有效的 shop 参数
  */
 export async function action({ request }) {
   try {
     const body = await request.json();
-    const { message, session_id } = body;
+    const { message, session_id, shop } = body;
+
+    // 验证必填参数
+    if (!shop || typeof shop !== "string" || shop.trim() === "") {
+      return new Response(
+        JSON.stringify({ error: "缺少必需的 shop 参数" }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
 
     if (!message || typeof message !== "string" || message.trim() === "") {
       return new Response(
@@ -77,6 +110,21 @@ export async function action({ request }) {
         {
           status: 400,
           headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    // Check rate limit (50 messages per minute per shop)
+    if (checkRateLimit(shop, 50, 60000)) {
+      const remaining = getRemainingRequests(shop, 50);
+      return new Response(
+        JSON.stringify({
+          error: "消息发送过于频繁，请稍后再试",
+          remaining: Math.max(0, remaining)
+        }),
+        {
+          status: 429, // Too Many Requests
+          headers: { "Content-Type": "application/json" }
         }
       );
     }

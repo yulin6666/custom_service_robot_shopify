@@ -2,10 +2,15 @@ import { useState, useEffect } from "react";
 import { useLoaderData, useNavigate, Form } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { validateUpsellRule, validateUpsellSettings } from "../utils/validation.server";
+import { generateCSRFToken, validateCSRFToken } from "../utils/csrf.server";
 
 // Load all discount rules and global settings
 export async function loader({ request }) {
   const { session } = await authenticate.admin(request);
+
+  // Generate CSRF token for forms
+  const csrfToken = generateCSRFToken(session.id);
 
   const rules = await db.upsellRule.findMany({
     where: { shop: session.shop },
@@ -22,67 +27,116 @@ export async function loader({ request }) {
     },
   });
 
-  return { rules, settings, shop: session.shop };
+  return { rules, settings, shop: session.shop, csrfToken };
 }
 
 // Handle create, update, delete operations
 export async function action({ request }) {
   const { session } = await authenticate.admin(request);
   const formData = await request.formData();
-  const action = formData.get("action");
+  const actionType = formData.get("action");
+  const csrfToken = formData.get("_csrf");
 
-  if (action === "create") {
-    await db.upsellRule.create({
-      data: {
-        shop: session.shop,
+  try {
+    // Validate CSRF token for state-changing operations
+    if (!validateCSRFToken(csrfToken, session.id)) {
+      return new Response(
+        JSON.stringify({ error: "Invalid CSRF token. Please try again." }),
+        { status: 403, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (actionType === "create") {
+      // Validate input before creating
+      const validated = validateUpsellRule({
         name: formData.get("name"),
-        minAmount: parseFloat(formData.get("minAmount")),
-        discountPercent: parseFloat(formData.get("discountPercent")),
-        recommendTag: formData.get("recommendTag") || null,
-        enabled: formData.get("enabled") === "true",
-      },
-    });
-  } else if (action === "update") {
-    await db.upsellRule.update({
-      where: { id: formData.get("id") },
-      data: {
+        minAmount: formData.get("minAmount"),
+        discountPercent: formData.get("discountPercent"),
+        recommendTag: formData.get("recommendTag"),
+        enabled: formData.get("enabled"),
+      });
+
+      await db.upsellRule.create({
+        data: {
+          shop: session.shop,
+          ...validated,
+        },
+      });
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    } else if (actionType === "update") {
+      // Validate input before updating
+      const validated = validateUpsellRule({
         name: formData.get("name"),
-        minAmount: parseFloat(formData.get("minAmount")),
-        discountPercent: parseFloat(formData.get("discountPercent")),
-        recommendTag: formData.get("recommendTag") || null,
-        enabled: formData.get("enabled") === "true",
-      },
-    });
-  } else if (action === "delete") {
-    await db.upsellRule.delete({
-      where: { id: formData.get("id") },
-    });
-  } else if (action === "toggle") {
-    const rule = await db.upsellRule.findUnique({
-      where: { id: formData.get("id") },
-    });
-    await db.upsellRule.update({
-      where: { id: formData.get("id") },
-      data: { enabled: !rule.enabled },
-    });
-  } else if (action === "update-settings") {
-    // Update global settings
-    await db.upsellSettings.update({
-      where: { shop: session.shop },
-      data: {
-        triggerOnCartAdd: formData.get("triggerOnCartAdd") === "on",
-        triggerOnHesitation: formData.get("triggerOnHesitation") === "on",
-        hesitationDelay: parseInt(formData.get("hesitationDelay")) || 5,
-        conversationPersona: formData.get("conversationPersona") || "friendly-advisor",
-      },
-    });
+        minAmount: formData.get("minAmount"),
+        discountPercent: formData.get("discountPercent"),
+        recommendTag: formData.get("recommendTag"),
+        enabled: formData.get("enabled"),
+      });
+
+      await db.upsellRule.update({
+        where: { id: formData.get("id") },
+        data: validated,
+      });
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    } else if (actionType === "delete") {
+      await db.upsellRule.delete({
+        where: { id: formData.get("id") },
+      });
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    } else if (actionType === "toggle") {
+      const rule = await db.upsellRule.findUnique({
+        where: { id: formData.get("id") },
+      });
+      await db.upsellRule.update({
+        where: { id: formData.get("id") },
+        data: { enabled: !rule.enabled },
+      });
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    } else if (actionType === "update-settings") {
+      // Validate settings before updating
+      const validated = validateUpsellSettings({
+        triggerOnCartAdd: formData.get("triggerOnCartAdd"),
+        triggerOnHesitation: formData.get("triggerOnHesitation"),
+        hesitationDelay: formData.get("hesitationDelay"),
+        conversationPersona: formData.get("conversationPersona"),
+      });
+
+      await db.upsellSettings.update({
+        where: { shop: session.shop },
+        data: validated,
+      });
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    return new Response(
+      JSON.stringify({ error: "Invalid action" }),
+      { status: 400, headers: { "Content-Type": "application/json" } }
+    );
+  } catch (error) {
+    console.error("[UpsellAction] Validation or database error:", error.message);
+    return new Response(
+      JSON.stringify({ error: error.message || "Failed to process request" }),
+      { status: 400, headers: { "Content-Type": "application/json" } }
+    );
   }
-
-  return { success: true };
 }
 
 export default function UpsellConfig() {
-  const { rules, settings } = useLoaderData();
+  const { rules, settings, csrfToken } = useLoaderData();
   const [showForm, setShowForm] = useState(false);
   const [editingRule, setEditingRule] = useState(null);
   const [hesitationDelay, setHesitationDelay] = useState(settings?.hesitationDelay || 5);
@@ -99,6 +153,8 @@ export default function UpsellConfig() {
       <s-section heading="Global Settings">
         <Form method="post">
           <s-stack direction="block" gap="base">
+            <input type="hidden" name="_csrf" value={csrfToken} />
+            <input type="hidden" name="action" value="update-settings" />
             {/* Trigger Settings */}
             <div style={{ fontSize: "14px", fontWeight: "bold", marginBottom: "8px" }}>
               Trigger Settings
@@ -199,6 +255,7 @@ export default function UpsellConfig() {
       {showForm && (
         <RuleForm
           rule={editingRule}
+          csrfToken={csrfToken}
           onClose={() => {
             setShowForm(false);
             setEditingRule(null);
@@ -265,7 +322,7 @@ function RuleCard({ rule, onEdit }) {
 }
 
 // Rule form component
-function RuleForm({ rule, onClose }) {
+function RuleForm({ rule, csrfToken, onClose }) {
   const isEditing = !!rule;
   const [formData, setFormData] = useState({
     name: rule?.name || "",
@@ -306,6 +363,7 @@ function RuleForm({ rule, onClose }) {
         </s-heading>
 
         <Form method="post" onSubmit={onClose}>
+          <input type="hidden" name="_csrf" value={csrfToken} />
           <input
             type="hidden"
             name="action"

@@ -303,18 +303,15 @@
         content: message
       });
 
-      // Call DeepSeek API
-      const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
+      // Call chat API through app proxy (backend handles API keys securely)
+      const response = await fetch('/apps/chat-proxy/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer sk-c62c4cde8fe747faa4d919780339295f'
         },
         body: JSON.stringify({
-          model: 'deepseek-chat',
-          messages: conversationHistory,
-          temperature: 0.7,
-          max_tokens: 2000
+          message: message,
+          shop: window.Shopify?.shop || '{{ shop.permanent_domain }}'
         })
       });
 
@@ -520,32 +517,56 @@
     }
   }
 
-  // Add discount card
+  // Add discount card with XSS protection (using textContent instead of innerHTML)
   function addDiscountCard(rule) {
     const cardDiv = document.createElement('div');
     cardDiv.className = 'message bot';
 
-    const cardHTML = `
-      <div style="
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        padding: 16px;
-        border-radius: 12px;
-        margin-top: 8px;
-      ">
-        <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px;">
-          🎉 ${rule.name}
-        </div>
-        <div style="font-size: 14px; opacity: 0.9;">
-          Add just <span style="font-size: 20px; font-weight: bold;">$${rule.gapAmount}</span> more to get the discount
-        </div>
-        <div style="font-size: 14px; margin-top: 8px;">
-          You'll save: <span style="font-size: 18px; font-weight: bold;">$${rule.savings}</span>
-        </div>
-      </div>
+    // Create card container
+    const card = document.createElement('div');
+    card.style.cssText = `
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 16px;
+      border-radius: 12px;
+      margin-top: 8px;
     `;
 
-    cardDiv.innerHTML = cardHTML;
+    // Create title with emoji
+    const titleDiv = document.createElement('div');
+    titleDiv.style.cssText = 'font-size: 18px; font-weight: bold; margin-bottom: 8px;';
+    titleDiv.textContent = '🎉 ';
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = rule.name; // Safe - uses textContent
+    titleDiv.appendChild(titleSpan);
+
+    // Create gap amount text
+    const gapDiv = document.createElement('div');
+    gapDiv.style.cssText = 'font-size: 14px; opacity: 0.9;';
+    gapDiv.textContent = 'Add just ';
+    const gapSpan = document.createElement('span');
+    gapSpan.style.cssText = 'font-size: 20px; font-weight: bold;';
+    gapSpan.textContent = '$' + parseFloat(rule.gapAmount).toFixed(2);
+    gapDiv.appendChild(gapSpan);
+    const gapText = document.createElement('span');
+    gapText.textContent = ' more to get the discount';
+    gapDiv.appendChild(gapText);
+
+    // Create savings text
+    const savingsDiv = document.createElement('div');
+    savingsDiv.style.cssText = 'font-size: 14px; margin-top: 8px;';
+    savingsDiv.textContent = 'You\'ll save: ';
+    const savingsSpan = document.createElement('span');
+    savingsSpan.style.cssText = 'font-size: 18px; font-weight: bold;';
+    savingsSpan.textContent = '$' + parseFloat(rule.savings).toFixed(2);
+    savingsDiv.appendChild(savingsSpan);
+
+    // Assemble card
+    card.appendChild(titleDiv);
+    card.appendChild(gapDiv);
+    card.appendChild(savingsDiv);
+    cardDiv.appendChild(card);
+
     chatMessages.appendChild(cardDiv);
     chatMessages.scrollTop = chatMessages.scrollHeight;
   }

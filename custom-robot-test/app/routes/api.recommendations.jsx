@@ -1,12 +1,19 @@
 import db from "../db.server";
+import { checkRateLimit, getRemainingRequests } from "../utils/rate-limit.server";
 
-// DeepSeek API Configuration
-const DEEPSEEK_API_KEY = "sk-c62c4cde8fe747faa4d919780339295f";
-const DEEPSEEK_API_URL = "https://api.deepseek.com/v1/chat/completions";
+// DeepSeek API Configuration - Load from environment variables
+const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY;
+const DEEPSEEK_API_URL = process.env.DEEPSEEK_API_URL || "https://api.deepseek.com/v1/chat/completions";
+
+// Validate that API key is configured
+if (!DEEPSEEK_API_KEY) {
+  console.error("[RecommendationAPI] ❌ DEEPSEEK_API_KEY environment variable not set");
+}
 
 /**
  * POST /api/recommendations
  * Get product recommendations for cart upselling
+ * Requires valid shop parameter for basic origin validation
  */
 export async function action({ request }) {
   console.log("[RecommendationAPI] Received request:", request.method);
@@ -18,26 +25,51 @@ export async function action({ request }) {
     } catch (parseError) {
       console.error("[RecommendationAPI] ❌ JSON parsing failed:", parseError.message);
       return new Response(
-        JSON.stringify({ error: "JSON parsing failed", message: parseError.message }),
+        JSON.stringify({ error: "Invalid request format" }),
         { status: 400, headers: { "Content-Type": "application/json" } }
       );
     }
 
     const { cart, shop, triggerType = 'cart-add' } = body;
 
-    console.log("[RecommendationAPI] Parameters:", {
-      shop,
-      cart_total: cart?.total_price,
-      cart_items: cart?.item_count,
-      triggerType,
-    });
-
+    // Validate required parameters
     if (!cart || !shop) {
       return new Response(
-        JSON.stringify({ error: "Missing required parameters" }),
+        JSON.stringify({ error: "Missing required parameters: cart and shop" }),
         {
           status: 400,
           headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    // Validate shop format (basic validation)
+    if (typeof shop !== "string" || !shop.includes(".myshopify.com")) {
+      return new Response(
+        JSON.stringify({ error: "Invalid shop parameter" }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    // Log requests without exposing sensitive information (shop logged for debugging only)
+    if (process.env.NODE_ENV === 'development') {
+      console.log("[RecommendationAPI] Processing recommendation request");
+    }
+
+    // Check rate limit (100 requests per minute per shop)
+    if (checkRateLimit(shop, 100, 60000)) {
+      const remaining = getRemainingRequests(shop, 100);
+      return new Response(
+        JSON.stringify({
+          error: "Too many requests, please try again later",
+          remaining: Math.max(0, remaining)
+        }),
+        {
+          status: 429, // Too Many Requests
+          headers: { "Content-Type": "application/json" }
         }
       );
     }
@@ -128,7 +160,10 @@ export async function action({ request }) {
         };
       }
 
-      console.log("[RecommendationAPI] Query clause:", JSON.stringify(whereClause, null, 2));
+      // Don't log sensitive query structure in production
+      if (process.env.NODE_ENV === 'development') {
+        console.log("[RecommendationAPI] Query clause:", JSON.stringify(whereClause, null, 2));
+      }
 
       applicableRules = await db.upsellRule.findMany({
         where: whereClause,
@@ -285,39 +320,54 @@ Please generate a recommendation message to encourage the customer to add more i
   try {
     console.log("[AIGeneration] Calling DeepSeek API");
 
-    const response = await fetch(DEEPSEEK_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${DEEPSEEK_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: "deepseek-chat",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        temperature: 0.8,
-        max_tokens: 200,
-      }),
-    });
+    // Add timeout using AbortController (10 second timeout)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-    console.log("[AIGeneration] DeepSeek API response status:", response.status);
+    try {
+      const response = await fetch(DEEPSEEK_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${DEEPSEEK_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: "deepseek-chat",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+          temperature: 0.8,
+          max_tokens: 200,
+        }),
+        signal: controller.signal, // Pass abort signal for timeout
+      });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`DeepSeek API call failed: ${response.status} - ${errorText}`);
+      clearTimeout(timeoutId);
+
+      console.log("[AIGeneration] DeepSeek API response status:", response.status);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`DeepSeek API call failed: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const message = data.choices[0].message.content;
+      console.log("[AIGeneration] ✓ Successfully generated recommendation");
+      return message;
+    } catch (fetchError) {
+      clearTimeout(timeoutId);
+      if (fetchError.name === 'AbortError') {
+        throw new Error('DeepSeek API request timeout (10s)');
+      }
+      throw fetchError;
     }
-
-    const data = await response.json();
-    const message = data.choices[0].message.content;
-    console.log("[AIGeneration] ✓ Successfully generated recommendation");
-    return message;
   } catch (error) {
     console.error("[AIGeneration] ❌ Generation failed:", error.message);
     // Fallback: use template message
     const fallbackMessage = `Add just $${gapAmount.toFixed(2)} more to get ${rule.discountPercent}% OFF! You'll save $${((rule.minAmount * rule.discountPercent) / 100).toFixed(2)} - that's a great deal! 💝`;
-    console.log("[AIGeneration] Using fallback message:", fallbackMessage);
+    console.log("[AIGeneration] Using fallback message due to API error");
     return fallbackMessage;
   }
 }
